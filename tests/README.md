@@ -16,7 +16,7 @@ inside the repo.
 ## Run
 ```
 node tests/run.js          # everything
-node tests/run.js unit     # one script (smoke, unit, ui, phase2, phase3, format, ai, layout or wording)
+node tests/run.js unit     # one script (smoke, unit, ui, phase2, phase3, format, ai, layout, wording or chem)
 ```
 Output files (exported PDFs, screenshots) go to a temporary folder. Set
 `PQ_TEST_OUT` to choose where, for example to look at the rendered pages. They are
@@ -80,6 +80,13 @@ checks were written for the Phase 2 interface and now drive the Phase 3 one.
 - `wording.js`: the site says "assessment", never "test", in any visible text: every page,
   menu, submenu, dialog, tooltip and label, the printed paper and the bank PDF's readable
   pages. Stored field names and the `tests/` folder are not visible text and are not checked.
+
+- `chem.js`: naming and formula questions. Every compound in the lists reads back from its
+  formula and from each accepted name, textbook compounds of each kind, typed names outside
+  the lists, the explanations for slips (forgotten brackets, elements in the wrong order),
+  every multiple-choice set (four different options, the right one marked, no accepted name
+  used as a wrong one, all render), the questions made in each style and direction, and the
+  dialog on a bank page through to the paper.
 
 `fixtures/bank-schema1-v0.1.0.pdf` (app v0.1.0), `fixtures/bank-schema2-v0.2.0.pdf`
 (app v0.2.0) and `fixtures/bank-schema3-v0.3.0.pdf` (app v0.3.0) and `fixtures/bank-schema4-v0.5.0.pdf` (app v0.5.0) and `fixtures/bank-schema5-v0.6.1.pdf` (app v0.6.1) and `fixtures/bank-schema6-v0.7.0.pdf` (app v0.7.0) and `fixtures/bank-schema7-v0.8.0.pdf` (app v0.8.0) were produced by those versions before the schema moved on. Do not
