@@ -70,7 +70,7 @@ The top level is an object. Only `questions` is required.
 | `notes` | no | Marking guidance, source, or doubts. Not printed for students. |
 | `stimulus` | no | The `key` of an item in `stimuli`. |
 | `table` | no | A data table that belongs to this question (see "Tables"). |
-| `keepOrder` | no | Only for `mc`. `true` stops the options being shuffled on Version B. **Set it to `true` whenever an option says "All of the above", "None of the above", "Both A and B" or otherwise refers to other options.** |
+| `keepOrder` | no | Only for `mc` and `multipart`. On `mc`, `true` stops the options being shuffled on Version B. **Set it to `true` whenever an option says "All of the above", "None of the above", "Both A and B" or otherwise refers to other options.** On `multipart`, `true` stops the parts being shuffled on Version B. **Set it to `true` whenever a part uses an earlier part ("Using your answer to (a)").** |
 
 ## Choosing a type
 

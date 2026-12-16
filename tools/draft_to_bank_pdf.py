@@ -11,7 +11,7 @@ Questions are added with the status "review": a person must check every answer.
 """
 import json, re, sys, uuid, zlib, datetime
 
-FORMAT, SCHEMA, APP = 'prime-questions', 8, '0.10.2'
+FORMAT, SCHEMA, APP = 'prime-questions', 8, '0.11.0'
 TYPES = ['mc', 'tf', 'numeric', 'short', 'matching', 'multipart']
 PART_TYPES = TYPES[:-1]
 DRAFT_FORMAT = 'prime-questions-draft'
@@ -273,7 +273,7 @@ def convert(d, now=None):
                'tags': tags_clean, 'level': level, 'status': 'review', 'stimulusId': stim_id, 'imageIds': [],
                'table': table(q.get('table'), path + '.table'), 'answer': ans, 'notes': text(q.get('notes'), path + '.notes', '', 5000).strip(),
                'created': now, 'updated': now}
-        if typ == 'mc' and q.get('keepOrder') is True:
+        if typ in ('mc', 'multipart') and q.get('keepOrder') is True:
             rec['keepOrder'] = True
         questions.append(rec)
     if errors:

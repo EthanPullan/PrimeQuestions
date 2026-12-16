@@ -514,9 +514,14 @@ for name, mode in (('bank-img-objstm.pdf', pikepdf.ObjectStreamMode.generate), (
     const vA = A.blocks[0].items[0].view, vB = B.blocks[0].items[0].view;
     r.partsOrder = [vA.parts.map(p => p.type).join(), vB.parts.map(p => p.type).join()];
     r.prompts = vB.parts.map(p => p.prompt).join('|');
+    r.bySlot = vB.parts.every(p => p.prompt === vA.parts[p.orig].prompt && p.type === vA.parts[p.orig].type);
+    const kept = PQ.planTest(test, [Object.assign({}, q, { keepOrder: true })], [], 'B').blocks[0].items[0].view;
+    r.keptOrder = kept.parts.map(p => p.type).join();
+    const bmc = vB.parts.find(p => p.orig === 0);
     r.aOpts = vA.parts[0].options.map(o => o.text).join();
-    r.bOptsShuffled = vB.parts[0].options.map(o => o.text).join() !== r.aOpts;
-    r.bCorrect = vB.parts[0].options[vB.parts[0].correct].text;
+    r.bOptsShuffled = bmc.options.map(o => o.text).join() !== r.aOpts;
+    r.bCorrect = bmc.options[bmc.correct].text;
+    r.keyBlines = vB.parts.map((p, i) => '(' + PQ.partLabel(i) + ') ' + PQ.keyText({ view: p })).join('\n');
     r.keyA = PQ.keyEntries(A)[0].text;
     r.keyB = PQ.keyEntries(B)[0].text;
     const kq = mkq('m10', [part('mc', 'x', { options: ['one', 'two', 'All of the above'], correct: 2 }, { keepOrder: true }), part('mc', 'y', { options: ['one', 'two', 'three', 'four'], correct: 0 })]);
@@ -540,10 +545,11 @@ for name, mode in (('bank-img-objstm.pdf', pikepdf.ObjectStreamMode.generate), (
   check('a complete multipart question has no problems', Lr.complete.length === 0, Lr.complete);
   check('problems name the part: empty prompt, missing option, broken maths (the empty shared introduction is fine)', Lr.problems.includes('incomplete:Part (a) Question text') && Lr.problems.includes('incomplete:Part (a) Options') && Lr.problems.includes('math:Part (b) Option A') && !Lr.problems.some(x => x === 'incomplete:Question text'), Lr.problems);
   check('maths fields are labelled per part', Lr.fields[0] === 'Part (a) Question text' && Lr.fields.includes('Part (a) Option C') && Lr.fields.includes('Part (c) Units'), Lr.fields);
-  check('parts keep their order in Version B, with their prompts', Lr.partsOrder[0] === 'mc,tf,numeric,short,matching' && Lr.partsOrder[0] === Lr.partsOrder[1] && Lr.prompts === 'Pick one|True?|Value?|Explain|Match', Lr.partsOrder);
+  check('Version B shuffles the parts, each with its own prompt; A keeps them in order', Lr.partsOrder[0] === 'mc,tf,numeric,short,matching' && Lr.partsOrder[1] !== Lr.partsOrder[0] && Lr.partsOrder[1].split(',').sort().join() === Lr.partsOrder[0].split(',').sort().join() && Lr.bySlot, Lr.partsOrder);
+  check('a multipart question with keepOrder keeps its parts in order in Version B', Lr.keptOrder === 'mc,tf,numeric,short,matching', Lr.keptOrder);
   check('Version B shuffles a part\'s options (A does not) and the key follows the shuffle', Lr.aOpts === 'alpha,beta,gamma,delta' && Lr.bOptsShuffled && Lr.bCorrect === 'gamma', Lr);
   check('a part with keepOrder is not shuffled in B; other parts still are', Lr.partKeep === 'one,two,All of the above', Lr.partKeep);
-  check('multipart key: one line per part, "(a) ... (b) ..."', /^\(a\) C\. gamma\n\(b\) False\n\(c\) 3\.5 m/.test(Lr.keyA) && /^\(a\) [A-D]\. gamma\n\(b\) False\n\(c\) 3\.5 m/.test(Lr.keyB), [Lr.keyA, Lr.keyB]);
+  check('multipart key: one line per part, "(a) ... (b) ..."', /^\(a\) C\. gamma\n\(b\) False\n\(c\) 3\.5 m/.test(Lr.keyA) && Lr.keyB === Lr.keyBlines && /^\(a\) /.test(Lr.keyB) && Lr.keyB.split('\n').length === 5, [Lr.keyA, Lr.keyB]);
   check('multipart plan is deterministic', Lr.same);
   check('the plan carries header options (defaults: Name and Date, no Class), instructions and paper', Lr.optsDefault[0] === '{"name":true,"class":false,"date":true}' && Lr.optsDefault[1] === '' && Lr.optsDefault[2] === null && Lr.optsSet[0] === '{"name":false,"class":true,"date":true}' && Lr.optsSet[1] === 'Answer all.' && Lr.optsSet[2] === 'legal', [Lr.optsDefault, Lr.optsSet]);
   check('bank-PDF lines for a multipart question: (a)..(e) with indented answers', /\(a\) Pick one \| \(b\) True\? \| \(c\) Value\? \| \(d\) Explain \| \(e\) Match/.test(Lr.lines) && Lr.indented >= 8, [Lr.lines, Lr.indented]);
@@ -822,7 +828,7 @@ for name, mode in (('bank-img-objstm.pdf', pikepdf.ObjectStreamMode.generate), (
       q('mp', 'multipart', { parts: [{ type: 'numeric', prompt: 'n', answer: { value: '1', units: '', tolerance: 0 } }, { type: 'short', prompt: 's', answer: { lines: 3, rubric: '' } }, { type: 'mc', prompt: 'm', answer: { options: ['x', 'y'], correct: 1 } }, { type: 'tf', prompt: 't', answer: { correct: false } }] })];
     const test = extra => Object.assign({ id: 't', title: 'T', course: '', questionIds: qs.map(x => x.id), seed: 7, created: T, updated: T }, extra || {});
     // [numeric, short, mc, tf, matching] styles then the four parts' styles, on one version
-    const styles = (t, v) => { const p = PQ.planTest(t, qs, [], v), it = {}; p.blocks.forEach(b => b.items.forEach(i => { it[i.q.id] = i; })); return [it.num.view.style || '', it.sh.view.style || '', it.mc.view.style || '', it.tf.view.style || '', it.ma.view.style || '', it.mp.view.parts.map(x => x.style || '').join('/')].join(','); };
+    const styles = (t, v) => { const p = PQ.planTest(t, qs, [], v), it = {}; p.blocks.forEach(b => b.items.forEach(i => { it[i.q.id] = i; })); return [it.num.view.style || '', it.sh.view.style || '', it.mc.view.style || '', it.tf.view.style || '', it.ma.view.style || '', it.mp.view.parts.slice().sort((x, y) => x.orig - y.orig).map(x => x.style || '').join('/')].join(','); };   // parts by their place in the bank (B shuffles them)
     const def = test({ answerArea: 'blank' }), opts = (o, extra) => test(Object.assign({ questionOptions: o }, extra || {}));
     const withTest = extra => ({ format: 'prime-questions', schemaVersion: 6, appVersion: '9', requiredFeatures: [], exportedAt: T, banks: [PQ.defaultBank()], questions: [], stimuli: [], tests: [Object.assign({ id: 't1', title: 'T', course: '', questionIds: [], seed: 1, created: T, updated: T }, extra)], images: {} });
     const ok = extra => PQ.parsePayload(withTest(extra)).ok;

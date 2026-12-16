@@ -427,6 +427,17 @@
   .sheet .tp-blankarea{height:14mm;}
   .sheet .tp-blankarea.lines{height:calc(var(--lines,3) * 22pt);}
   .sheet.style-condensed .tp-blankarea.lines{height:calc(var(--lines,3) * 16pt);}
+  .sheet .tp-addbar{display:flex;}
+  .sheet .tp-addbar > button{flex:1;}
+  .sheet .tp-addpart{display:block;height:14pt;margin:0;padding:0;border:none;background:none;font:inherit;font-size:9pt;color:transparent;cursor:pointer;text-align:center;position:relative;}
+  .sheet .tp-addpart::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed transparent;}
+  .sheet .tp-addpart span{position:relative;background:#fff;padding:0 8pt;}
+  .sheet .tp-addpart:hover,.sheet .tp-addpart:focus-visible{color:var(--board);}
+  .sheet .tp-addpart:hover::before,.sheet .tp-addpart:focus-visible::before{border-top-color:var(--board);}
+  .sheet .tp-partbreak{display:flex;align-items:center;gap:8pt;border-top:1.5px dashed #b5b5b5;padding:3pt 0 0;margin:6pt 0 8pt;font-size:8.5pt;color:#888;}
+  .sheet .tp-partbreak .tp-partlab{flex:1;}
+  .sheet .tp-partbreak .tp-sec-x{position:static;opacity:1;}
+  .sheet .tp-parthead{border:none;background:none;color:var(--board);font:inherit;font-size:8.5pt;cursor:pointer;text-decoration:underline;padding:0;}
   .sheet .tp-addsec{display:block;width:100%;height:14pt;margin:0;padding:0;border:none;background:none;font:inherit;font-size:9pt;color:transparent;cursor:pointer;text-align:center;position:relative;}
   .sheet .tp-addsec::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed transparent;}
   .sheet .tp-addsec span{position:relative;background:#fff;padding:0 8pt;}
@@ -839,7 +850,7 @@ document.addEventListener('DOMContentLoaded', () => {
 'use strict';
 
 /* === CONSTANTS === */
-const APP_VERSION = '0.10.2';
+const APP_VERSION = '0.11.0';
 const SCHEMA_VERSION = 8;
 const DB_VERSION = 3;                      // IndexedDB version (2 adds banks and test version history; 3 turns difficulty into a level)
 const FORMAT = 'prime-questions';
@@ -1874,7 +1885,7 @@ function draftToPayload(input, opts) {
       tags: Array.from(new Set(tags.map(x => x.trim()).filter(Boolean))), level, status: 'review', stimulusId, imageIds: [], table: table(q.table, path + '.table'),
       answer: ans, notes: str(q.notes, path + '.notes', '', 5000).trim(), created: now, updated: now
     };
-    if (type === 'mc' && q.keepOrder === true) rec.keepOrder = true;
+    if ((type === 'mc' || type === 'multipart') && q.keepOrder === true) rec.keepOrder = true;
     questions.push(rec);
   });
   if (errors.length) return { ok: false, errors };
@@ -1925,8 +1936,13 @@ function formBlocks(questions, stimById) {
 // What one question looks like on the paper for a version. Blank options are not printed.
 function questionView(q, seed, version) {
   const a = q.answer;
-  // multipart: the parts keep their order; each part is viewed like a question of its own (own shuffle stream)
-  if (q.type === 'multipart') return { type: 'multipart', parts: a.parts.map((p, i) => Object.assign(questionView({ id: q.id + '#' + i, type: p.type, answer: p.answer, keepOrder: p.keepOrder }, seed, version), { prompt: p.prompt })) };
+  // multipart: each part is viewed like a question of its own (own shuffle stream, by its place in the bank). Version B shuffles the
+  // parts too unless the question has keepOrder; `orig` is the part's place in the bank, which per-part assessment options are keyed by.
+  if (q.type === 'multipart') {
+    let parts = a.parts.map((p, i) => Object.assign(questionView({ id: q.id + '#' + i, type: p.type, answer: p.answer, keepOrder: p.keepOrder }, seed, version), { prompt: p.prompt, orig: i }));
+    if (version === 'B' && !q.keepOrder) parts = shuffled(parts, mulberry32(hashSeed(seed, 'parts|' + q.id)));
+    return { type: 'multipart', parts };
+  }
   if (q.type === 'mc') {
     let opts = a.options.map((text, orig) => ({ text, orig })).filter(o => String(o.text).trim() !== '');
     if (version === 'B' && !q.keepOrder) opts = shuffled(opts, mulberry32(hashSeed(seed, 'opt|' + q.id)));
@@ -1944,7 +1960,8 @@ function questionView(q, seed, version) {
 }
 
 // The test for a version. A: the order you chose (stimulus questions pulled together).
-// B: the blocks in a seeded shuffled order and each MC question's options shuffled, unless it has keepOrder.
+// B: the blocks in a seeded shuffled order (inside each section or part), each MC question's options and each multipart question's
+// parts shuffled, unless the question has keepOrder.
 // Questions missing from the bank are skipped and listed in `missing`.
 function planTest(test, questions, stimuli, version) {
   const qById = new Map(questions.map(q => [q.id, q])), sById = new Map(stimuli.map(s => [s.id, s]));
@@ -1986,7 +2003,7 @@ function planTest(test, questions, stimuli, version) {
     sections: secs.map(x => ({ id: x.id, title: x.title, instructions: x.instructions })),
     items: b.questions.map(q => {
       const view = questionView(q, test.seed, version), o = qopts[q.id] || {};
-      if (view.type === 'multipart') view.parts.forEach((p, i) => { const po = qopts[q.id + '#' + i] || {}, st = styleOf(p.type, po.answerStyle), ly = layoutOf(p.type, po.layout); if (st) p.style = st; if (ly) p.layout = ly; });
+      if (view.type === 'multipart') view.parts.forEach(p => { const po = qopts[q.id + '#' + p.orig] || {}, st = styleOf(p.type, po.answerStyle), ly = layoutOf(p.type, po.layout); if (st) p.style = st; if (ly) p.layout = ly; });
       else { const st = styleOf(view.type, o.answerStyle), ly = layoutOf(view.type, o.layout); if (st) view.style = st; if (ly) view.layout = ly; }
       return { q, number: ++num, aNumber: aNumber.get(q.id), view, space: o.space === undefined ? null : o.space };
     })
@@ -3287,7 +3304,7 @@ function normalizeQuestion(d) {
   d.tags = Array.from(new Set(d.tags));
   if (d.type === 'multipart') d.answer.parts.forEach(p => { p.prompt = p.prompt.trim(); normalizeAnswer(p.type, p.answer); if (p.type !== 'mc' || p.keepOrder !== true) delete p.keepOrder; });
   else normalizeAnswer(d.type, d.answer);
-  if (d.type !== 'mc' || d.keepOrder !== true) delete d.keepOrder;
+  if ((d.type !== 'mc' && d.type !== 'multipart') || d.keepOrder !== true) delete d.keepOrder;
   normalizeTable(d);
 }
 
@@ -3343,7 +3360,7 @@ function createQuestionEditor(opts) {
     d.type = t;
     d.answer = answers[t] || defaultAnswer(t);
     answers[t] = d.answer;
-    if (t !== 'mc') delete d.keepOrder;
+    delete d.keepOrder;                        // it means something different for each type
     node.querySelectorAll('.typeseg button[data-type]').forEach(b => { const on = b.dataset.type === t; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
     renderAnswerArea(); touch();
   }
@@ -3374,7 +3391,9 @@ function createQuestionEditor(opts) {
     addType.value = addPartType;
     host.append(h('div', { class: 'opt-row' }, addType,
       h('button', { class: 'btn small', type: 'button', id: 'btn-add-part', disabled: parts.length >= MAX_PARTS, onclick: () => { parts.push(newPart(addType.value)); renderAnswerArea(); touch(); } }, '+ Add part'),
-      h('span', { class: 'hint' }, 'Each part has its own question and answer. Parts print as (a), (b), (c) in order.')));
+      h('span', { class: 'hint' }, 'Each part has its own question and answer. Parts print as (a), (b), (c).')),
+      h('label', { class: 'check', style: 'margin:10px 0 0' }, h('input', { type: 'checkbox', id: 'f-keepparts', checked: d.keepOrder === true, onchange: e => { if (e.target.checked) d.keepOrder = true; else delete d.keepOrder; touch(); } }),
+        'Keep the parts in this order in Version B (use when a part builds on an earlier one). Otherwise Version B shuffles them.'));
   }
 
   function renderAnswerArea() {
@@ -3866,7 +3885,12 @@ function buildQuestionDom(it, st, edit) {
   return h('div', { class: 'tp-q', 'data-n': String(it.number), 'data-qid': q.id }, st === 'classic' && blankBefore(v) ? h('span', { class: 'tp-blank tp-numblank' }) : null, h('span', { class: 'tp-num' }, it.number + '.'), body);
 }
 
+// A section with no title and no instructions is a "part": nothing is printed, but Version B still shuffles only inside it.
 function sectionDom(sec, ed) {
+  if (ed && !sec.title && !sec.instructions) return h('div', { class: 'tp-section tp-partbreak', 'data-section': sec.id },
+    h('span', { class: 'tp-partlab' }, 'New part · nothing is printed here; Version B shuffles questions only within each part'),
+    h('button', { type: 'button', class: 'tp-parthead', title: 'Give this part a heading (makes it a section)', onclick: () => ed.headPart(sec.id) }, 'Add heading'),
+    h('button', { type: 'button', class: 'tp-sec-x', title: 'Remove this part break (the questions stay)', 'aria-label': 'Remove this part break', onclick: () => ed.removeSection(sec.id) }, '×'));
   if (ed) return h('div', { class: 'tp-section', 'data-section': sec.id },
     h('input', { type: 'text', class: 'tp-edit tp-sec-title', value: sec.title, placeholder: 'Section title', 'aria-label': 'Section title', 'data-sid': sec.id, oninput: e => ed.setSection(sec.id, 'title', e.target.value) }),
     h('input', { type: 'text', class: 'tp-edit tp-sec-instr', value: sec.instructions, placeholder: 'Instructions for this section (optional)', 'aria-label': 'Section instructions', oninput: e => ed.setSection(sec.id, 'instructions', e.target.value) }),
@@ -4006,6 +4030,8 @@ function checkTest(d) {
   const review = present.filter(q => q.status === 'review').length;
   const bad = present.filter(hasProblems).length;
   const hinty = present.filter(q => q.type === 'mc' && !q.keepOrder && q.answer.options.some(o => /\b(all|none)\s+of\s+the\s+above\b/i.test(o)));
+  const partRef = /\bparts?\s*\(?[a-l]\)?(?![a-z])|\([a-l]\)|previous part|part above|your answer (to|from|in) /i;
+  const hintParts = present.filter(q => q.type === 'multipart' && !q.keepOrder && q.answer.parts.length > 1 && q.answer.parts.some(p => partRef.test(p.prompt)));
   const items = [];
   if (!d.questionIds.length) items.push({ text: 'There are no questions on the paper yet.' });
   if (missing) items.push({ text: plural(missing, 'question') + ' in this assessment ' + (missing === 1 ? 'is' : 'are') + ' no longer in any bank and will be skipped.', fix: 'missing' });
@@ -4013,6 +4039,7 @@ function checkTest(d) {
   if (bad) items.push({ text: plural(bad, 'question') + ' ' + (bad === 1 ? 'has' : 'have') + ' problems (missing answers or broken maths). Open them from the paper to fix them.' });
   const orphans = (d.sections || []).filter(x => !present.some(q => q.id === x.startId)).length;
   if (orphans) items.push({ text: plural(orphans, 'section heading') + ' point' + (orphans === 1 ? 's' : '') + ' to a question that is not on the paper any more, so ' + (orphans === 1 ? 'it is' : 'they are') + ' not printed.', fix: 'sections' });
+  for (const q of hintParts) items.push({ text: 'Version B will shuffle the parts of “' + snippet(q.prompt || q.answer.parts[0].prompt).slice(0, 50) + '”, and one part seems to refer to another. Edit it and tick “Keep the parts in this order”.' });
   for (const q of hinty) items.push({ text: 'Version B will shuffle the options of “' + snippet(q.prompt).slice(0, 50) + '”, which has an “all/none of the above” option. Edit it and tick “Keep these options in this order”.' });
   return items;
 }
@@ -4171,7 +4198,7 @@ function createExam(opts) {
     if (Object.keys(o).length) d.questionOptions = o; else delete d.questionOptions;
   });
   // atTop: the new header goes before any header already on that question (the "+ Add section" bar is drawn above them)
-  const addSection = (qid, atTop) => { const id = uuid(), sec = { id, startId: qid, title: 'New section', instructions: '' }; ui.focusSection = id; mutate(() => { d.sections = atTop ? [sec].concat(d.sections || []) : (d.sections || []).concat([sec]); }); };
+  const addSection = (qid, atTop, part) => { const id = uuid(), sec = { id, startId: qid, title: part ? '' : 'New section', instructions: '' }; if (!part) ui.focusSection = id; mutate(() => { d.sections = atTop ? [sec].concat(d.sections || []) : (d.sections || []).concat([sec]); }); };
 
   /* ---- the paper ---- */
   const edApi = {
@@ -4182,7 +4209,10 @@ function createExam(opts) {
     addInstructions: () => { mutate(() => { d.instructions = ''; }); const f = document.getElementById('f-test-instructions'); if (f) f.focus(); },
     toggleLine: k => mutate(() => { const x = hdr(); x[k] = !x[k]; d.header = x; }),
     setSection: (id, field, v) => mutate(() => { d.sections = (d.sections || []).map(x => (x.id === id ? Object.assign({}, x, { [field]: v }) : x)); }, { key: 'sec-' + id + field }),
-    sectionBar: (qid, n) => h('button', { type: 'button', class: 'ed-only tp-addsec', 'data-before': qid, 'aria-label': 'Add a section before question ' + n, title: 'Add a section header here', onclick: () => addSection(qid, true) }, h('span', null, '+ Add section')),
+    sectionBar: (qid, n) => h('div', { class: 'ed-only tp-addbar' },
+      h('button', { type: 'button', class: 'tp-addsec', 'data-before': qid, 'aria-label': 'Add a section before question ' + n, title: 'Add a section header here', onclick: () => addSection(qid, true) }, h('span', null, '+ Add section')),
+      h('button', { type: 'button', class: 'tp-addpart', 'data-before': qid, 'aria-label': 'Start a new part at question ' + n, title: 'Start a new part here: nothing is printed, and Version B shuffles questions only within each part', onclick: () => addSection(qid, true, true) }, h('span', null, '+ Add part'))),
+    headPart: id => { ui.focusSection = id; mutate(() => { d.sections = (d.sections || []).map(x => (x.id === id ? Object.assign({}, x, { title: 'New section' }) : x)); }); },
     removeSection: id => mutate(() => { const secs = (d.sections || []).filter(x => x.id !== id); if (secs.length) d.sections = secs; else delete d.sections; }),
     tools(kind, bi, it) {
       const ids = paintIds, n = ids.length;
@@ -4224,7 +4254,8 @@ function createExam(opts) {
     const q = it.q, v = it.view, flat = paintIds.flat();
     const target = q.type === 'multipart' ? (part >= 0 ? { key: q.id + '#' + part, type: v.parts[part].type, label: 'Part (' + partLabel(part) + ')' } : null) : { key: q.id, type: q.type, label: null };
     const items = [{ label: 'Edit question', id: 'mi-q-edit', onclick: () => editQuestion(q.id) }, { hr: true },
-      { label: 'Start new section here', id: 'mi-q-section', disabled: (d.sections || []).some(x => x.startId === q.id), onclick: () => addSection(q.id) }, { hr: true }];
+      { label: 'Start new section here', id: 'mi-q-section', disabled: (d.sections || []).some(x => x.startId === q.id), onclick: () => addSection(q.id) },
+      { label: 'Start new part here (no heading)', id: 'mi-q-part', disabled: (d.sections || []).some(x => x.startId === q.id), onclick: () => addSection(q.id, false, true) }, { hr: true }];
     if (target && (target.type === 'numeric' || target.type === 'short')) {
       // Show the effective choice. Picking the assessment's default clears the override (so it keeps following the default); any other pick is stored explicitly.
       const dflt = d.answerArea === 'blank' ? 'blank' : 'lines', cur = qopt(target.key).answerStyle || dflt, normal = target.type === 'numeric' ? 'Answer line' : 'Ruled lines';

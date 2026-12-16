@@ -6,7 +6,7 @@ or use the hosted copy at <https://ethanpullan.github.io/PrimeQuestions/>.
 
 There are no accounts and no server. Your questions are stored in your browser.
 
-## What it does today (v0.10.2)
+## What it does today (v0.11.0)
 
 The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
 **Question Banks** and **Imports**.
@@ -53,22 +53,29 @@ The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
   together under it. Undo and redo, a *Check* list of things to look at before
   printing, and **History**: every save is kept (the latest 50) and can be
   restored.
-- **Version A** is the order you chose. **Version B** shuffles the question order
-  and each multiple-choice question's options, the same way every time you print
-  it (the shuffle is saved with the assessment). A multiple-choice question can be set
-  to keep its options in order in Version B (for “All of the above”).
+- **Version A** is the order you chose. **Version B** shuffles the question order,
+  each multiple-choice question's options and the parts (a), (b), (c) of each multipart
+  question, the same way every time you print it (the shuffle is saved with the assessment).
+  A multiple-choice question can be set to keep its options in order in Version B (for “All
+  of the above”), and a multipart question to keep its parts in order (for “Using your answer
+  to (a)”; the Check list points out parts that seem to refer to each other). The Version B
+  key follows the shuffled parts.
 - **Right-click a question** on the paper (or use its ⋯ button) to change just that
   question for this assessment: **Answer area** (for numeric and short-answer questions, and
   for each part of a multipart question: the normal answer line or ruled lines, plain
   **blank space** with no “Answer:” label, or nothing; this overrides the assessment's Answer area), **Work space** (extra writing
   space after the question: Small, Medium, Large, or your own size in millimetres),
-  **Fill rest of page** (the space grows to the bottom of the page), and **Start new
-  section here**. Your bank questions are not changed.
+  **Fill rest of page** (the space grows to the bottom of the page), **Start new
+  section here** and **Start new part here**. Your bank questions are not changed.
 - **Sections**: hover between any two questions on the paper (or above the first) and press
   **+ Add section** to put a heading there. It is a heading with an optional line of instructions (for example “Short
   Answer: Show all work”) above the question where you start it. Edit it directly on
   the paper. Question numbers keep counting across sections, and Version B shuffles
   the questions only inside each section, so the sections stay in your order.
+- **Parts**: the same bar has **+ Add part** beside it. A part is a section with no words: nothing
+  is printed, but Version B shuffles the questions only inside each part, so the parts stay in
+  your order. On the editable paper it shows as a dashed line, with *Add heading* to turn it
+  into a section. Older copies of Prime Questions print a part the same way.
 - The **Format** menu sets how the paper looks, per assessment: paper size (Letter, Legal,
   A4), **font** (choose from your computer's fonts where the browser allows it, or
   type a font name; if it is not installed where you print, Helvetica is used),
