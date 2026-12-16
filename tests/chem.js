@@ -13,6 +13,10 @@ const { launch, openApp, check, summary } = require('./lib');
     ['FeCl3', 'iron(III) chloride', 'multi'], ['Cu2O', 'copper(I) oxide', 'multi'], ['PbO2', 'lead(IV) oxide', 'multi'], ['SnS2', 'tin(IV) sulfide', 'multi'],
     ['Na2SO4', 'sodium sulfate', 'poly'], ['NH4Cl', 'ammonium chloride', 'poly'], ['Ca(OH)2', 'calcium hydroxide', 'poly'], ['(NH4)3PO4', 'ammonium phosphate', 'poly'],
     ['Fe2(SO4)3', 'iron(III) sulfate', 'multipoly'], ['Cu(NO3)2', 'copper(II) nitrate', 'multipoly'], ['Pb(CH3COO)4', 'lead(IV) acetate', 'multipoly'],
+    ['NaClO', 'sodium hypochlorite', 'poly'], ['CaC2', 'calcium carbide', 'poly'], ['Na2O2', 'sodium peroxide', 'poly'], ['K2OOCCOO', 'potassium oxalate', 'poly'],
+    ['NaC6H5COO', 'sodium benzoate', 'poly'], ['KSCN', 'potassium thiocyanate', 'poly'], ['Na2S2O3', 'sodium thiosulfate', 'poly'], ['AlBO3', 'aluminum borate', 'poly'],
+    ['Fe(SCN)3', 'iron(III) thiocyanate', 'multipoly'], ['Cu(HOOCCOO)2', 'copper(II) hydrogen oxalate', 'multipoly'], ['FeS2', 'iron(II) persulfide', 'multipoly'],
+    ['PbO2', 'lead(IV) oxide', 'multi'], ['SnS2', 'tin(IV) sulfide', 'multi'],
     ['CO', 'carbon monoxide', 'molecular'], ['CO2', 'carbon dioxide', 'molecular'], ['N2O4', 'dinitrogen tetroxide', 'molecular'], ['P4O10', 'tetraphosphorus decoxide', 'molecular'],
     ['PCl5', 'phosphorus pentachloride', 'molecular'], ['SF6', 'sulfur hexafluoride', 'molecular'], ['N2O', 'dinitrogen monoxide', 'molecular'], ['XeF4', 'xenon tetrafluoride', 'molecular']
   ];
@@ -27,7 +31,9 @@ const { launch, openApp, check, summary } = require('./lib');
     return {
       known, bad: bad.slice(0, 10), nbad: bad.length, kinds: C.KINDS.map(([k]) => C.ofKind(k).length),
       british: C.lookup('Iron (III) Sulphate').c && C.lookup('Iron (III) Sulphate').c.formula, subs: C.lookup('CO₂').c && C.lookup('CO₂').c.formula,
-      alt: C.lookup('sodium bicarbonate').c && C.lookup('sodium bicarbonate').c.formula, full: C.lookup('dinitrogen tetraoxide').c && C.lookup('dinitrogen tetraoxide').c.formula,
+      alt: C.lookup('sodium ethanoate').c && C.lookup('sodium ethanoate').c.formula, full: C.lookup('dinitrogen tetraoxide').c && C.lookup('dinitrogen tetraoxide').c.formula,
+      ocl: C.lookup('NaOCl').c && C.lookup('NaOCl').c.name, oclKey: C.makeQuestions([C.lookup('Ca(ClO)2').c], { ask: 'formula', style: 'short' })[0].answer.rubric,
+      polyNames: Array.from(new Set(C.ALL.filter(c => c.ionic && c.an.poly).map(c => c.an.name))).sort(), formulas: C.ALL.length === new Set(C.ALL.map(c => c.formula)).size,
       typedMol: C.lookup('diboron tetrachloride').c && C.lookup('diboron tetrachloride').c.formula, typedMolF: C.lookup('B2Cl4').c && C.lookup('B2Cl4').c.name,
       brackets: C.lookup('CaOH2').error, order: C.lookup('O2C').error, order2: C.lookup('oxygen dichloride').c, noPrefix: C.lookup('carbon oxide').error, junk: C.lookup('Zz9').error, empty: C.lookup('  ').error
     };
@@ -36,7 +42,10 @@ const { launch, openApp, check, summary } = require('./lib');
   check('every compound in the lists reads back from its formula and from each accepted name, and its formula renders', U.nbad === 0, U.bad);
   check('every kind has compounds to pick from', U.kinds.every(n => n > 20), U.kinds);
   check('British spellings, spaces and capitals in names are fine', U.british === 'Fe2(SO4)3', U.british);
-  check('subscript digits and other accepted names are read', U.subs === 'CO2' && U.alt === 'NaHCO3' && U.full === 'N2O4', [U.subs, U.alt, U.full]);
+  check('subscript digits and other accepted names are read', U.subs === 'CO2' && U.alt === 'NaCH3COO' && U.full === 'N2O4', [U.subs, U.alt, U.full]);
+  check('hypochlorite: OCl is read too, and the key accepts it', U.ocl === 'sodium hypochlorite' && U.oclKey === '\\(\\ce{Ca(ClO)2}\\) (also accept \\(\\ce{Ca(OCl)2}\\))', [U.ocl, U.oclKey]);
+  check('the polyatomic anions are exactly the 33 in the Chemistry 30 data booklet', U.polyNames.length === 33 && ['benzoate', 'borate', 'carbide', 'hydrogen oxalate', 'hydrogen sulfide', 'hydrogen sulfite', 'iodate', 'oxalate', 'peroxide', 'persulfide', 'silicate', 'thiocyanate', 'thiosulfate'].every(n => U.polyNames.includes(n)), U.polyNames);
+  check('every formula has one name', U.formulas);
   check('a molecular compound outside the list is named by the prefix rules', U.typedMol === 'B2Cl4' && U.typedMolF === 'diboron tetrachloride', [U.typedMol, U.typedMolF]);
   check('forgotten brackets get a suggestion', /Ca\(OH\)2/.test(U.brackets || ''), U.brackets);
   check('elements in the wrong order get a suggestion, and are not named', /CO2/.test(U.order || '') && !U.order2, U.order);

@@ -6,7 +6,7 @@ or use the hosted copy at <https://ethanpullan.github.io/PrimeQuestions/>.
 
 There are no accounts and no server. Your questions are stored in your browser.
 
-## What it does today (v0.10.1)
+## What it does today (v0.10.2)
 
 The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
 **Question Banks** and **Imports**.
@@ -30,8 +30,11 @@ The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
   each is its own short-answer question (one answer line) or part of a grouped list ((a), (b),
   (c), up to 12 to a question). The questions are written with the answers in the key, marked
   Ready, levelled by kind (simple 1, molecular and polyatomic 2, multivalent 3, multivalent +
-  polyatomic 4) and tagged “naming compounds”. The ions match the Ionic Compounds tool
-  on the Teaching Tools site; molecular names follow the prefix rules (monoxide, tetroxide,
+  polyatomic 4) and tagged “naming compounds”. The metal ions match the Ionic Compounds
+  tool on the Teaching Tools site, and the polyatomic ions are the Table of Common Polyatomic
+  Ions in the Alberta Chemistry 30 data booklet, written its way (`OOCCOO`, `C6H5COO`; for
+  hypochlorite `ClO`, with `OCl` also accepted). A peroxide or persulfide whose formula is also
+  an oxide or sulfide (`PbO2`, `SnS2`) is left out, so every formula has one name. Molecular names follow the prefix rules (monoxide, tetroxide,
   with tetraoxide also accepted in the key).
 - Tables (cells can hold maths) and images (PNG, JPEG or SVG; large photos are
   resized to about 1600 px) on a question.
