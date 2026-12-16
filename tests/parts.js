@@ -25,12 +25,12 @@ const { launch, openApp, check, summary } = require('./lib');
     const A = PQ.planTest(t, qs, [], 'A'), B = PQ.planTest(t, qs, [], 'B');
     const order = (plan, id) => find(plan, id).view.parts.map(p => p.prompt).join(',');
     const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => PQ.planTest(Object.assign({}, t, { seed }), qs, [], 'B')).map(p => order(p, 'mp'));
-    const withOpt = Object.assign({}, t, { questionOptions: { 'mp#0': { answerStyle: 'blank' } } });
+    const withOpt = Object.assign({}, t, { questionOptions: { 'mp#0': { answerStyle: 'none' } } });
     const Bo = PQ.planTest(withOpt, qs, [], 'B'), p0 = find(Bo, 'mp').view.parts.find(p => p.orig === 0), others = find(Bo, 'mp').view.parts.filter(p => p.orig !== 0);
     return {
       a: order(A, 'mp'), b: order(B, 'mp'), again: order(PQ.planTest(t, qs, [], 'B'), 'mp'), kept: order(B, 'mk'), seeds,
       key: PQ.keyText(find(B, 'mp')), keyOrder: find(B, 'mp').view.parts.map((p, i) => '(' + PQ.partLabel(i) + ') R' + p.orig).join('\n'),
-      optFollows: p0.style === 'blank' && others.every(p => !p.style)
+      optFollows: p0.style === 'none' && others.every(p => p.style === 'blank')
     };
   });
   check('Version A keeps the parts in order', S.a === 'P0,P1,P2,P3,P4,P5', S.a);

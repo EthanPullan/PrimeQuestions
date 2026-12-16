@@ -840,8 +840,8 @@ for name, mode in (('bank-img-objstm.pdf', pikepdf.ObjectStreamMode.generate), (
       blankA: styles(def, 'A'), blankB: styles(def, 'B'),
       lineOverride: styles(opts({ num: { answerStyle: 'lines' }, 'mp#1': { answerStyle: 'lines' } }, { answerArea: 'blank' }), 'A'),
       noneOverride: styles(opts({ sh: { answerStyle: 'none' }, 'mp#0': { answerStyle: 'none' } }, { answerArea: 'blank' }), 'A'),
-      blankOverrideNoDefault: styles(opts({ sh: { answerStyle: 'blank' } }), 'A'),
-      linesNoDefault: styles(opts({ sh: { answerStyle: 'lines' } }), 'A'),
+      blankOverrideNoDefault: styles(opts({ sh: { answerStyle: 'blank' } }, { answerArea: 'lines' }), 'A'),
+      linesNoDefault: styles(opts({ sh: { answerStyle: 'lines' } }, { answerArea: 'lines' }), 'A'),
       staleOpts: styles(opts({ mc: { answerStyle: 'none' }, tf: { answerStyle: 'blank' }, ma: { answerStyle: 'blank' }, 'mp#2': { answerStyle: 'none' }, 'mp#3': { answerStyle: 'blank' } }, { answerArea: 'blank' }), 'A'),
       spaceKeeps: PQ.planTest(opts({ num: { space: 30 } }, { answerArea: 'blank' }), qs, [], 'A').blocks.flatMap(b => b.items).find(i => i.q.id === 'num').space,
       keyHasAnswers: PQ.keyEntries(PQ.planTest(def, qs, [], 'A')).length === 6 && planKeys.every(x => x === 1),
@@ -854,13 +854,13 @@ for name, mode in (('bank-img-objstm.pdf', pikepdf.ObjectStreamMode.generate), (
   }, fx5);
   check('fixture is a schema 5 bank written by v0.6.1, with a font, a section and question options on its test', R.fixture.schema === 5 && R.fixture.app === '0.6.1' && R.fixture.hasFont === 'Georgia' && R.fixture.hasSections === 1 && R.fixture.qo === 3, R.fixture);
   check('the v0.6.1 bank imports (5 -> 6 -> 7 -> 8), the test exactly as written, no answerArea invented', R.fixture.ok && R.fixture.schemaNow === 8 && R.fixture.same && R.fixture.noArea, R.fixture);
-  check('a test with no answerArea plans exactly as before (no styles anywhere), in Version A and Version B', R.plain === ',,,,,///' && R.plainB === R.plain, [R.plain, R.plainB]);
-  check('answerArea "lines" is the same as nothing', R.lines === R.plain, R.lines);
+  check('a test with no answerArea gets blank space (the default since v0.12), the same as "blank", in Version A and Version B', R.plain === 'blank,blank,,,,blank/blank//' && R.plainB === R.plain && R.plain === R.blankA, [R.plain, R.plainB]);
+  check('answerArea "lines" gives the usual lines (no styles anywhere)', R.lines === ',,,,,///', R.lines);
   check('answerArea "blank": numeric, short and the numeric and short parts of a multipart are blank; mc, tf, matching and the mc/tf parts are not', R.blankA === 'blank,blank,,,,blank/blank//', R.blankA);
   check('and Version B gets the same styles; the key still lists every answer', R.blankB === R.blankA && R.keyHasAnswers, [R.blankB, R.keyHasAnswers]);
   check('an explicit "lines" on a question or part beats a blank default (both are back to normal; the rest stay blank)', R.lineOverride === ',blank,,,,blank///', R.lineOverride);
   check('an explicit "none" beats a blank default', R.noneOverride === 'blank,none,,,,none/blank//', R.noneOverride);
-  check('with no default, an explicit "blank" still works as before and an explicit "lines" changes nothing', R.blankOverrideNoDefault === ',blank,,,,///' && R.linesNoDefault === R.plain, [R.blankOverrideNoDefault, R.linesNoDefault]);
+  check('with Lines as the default, an explicit "blank" still works and an explicit "lines" changes nothing', R.blankOverrideNoDefault === ',blank,,,,///' && R.linesNoDefault === R.lines, [R.blankOverrideNoDefault, R.linesNoDefault]);
   check('options left on types with no answer area (mc, tf, matching, and those parts) are ignored, even with a blank default', R.staleOpts === 'blank,blank,,,,blank/blank//', R.staleOpts);
   check('writing space is unaffected by the default', R.spaceKeeps === 30);
   check('testFormat does not gain an answerArea key', R.fmtUntouched);

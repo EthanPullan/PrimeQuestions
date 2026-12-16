@@ -355,7 +355,7 @@ const pdfInfo = file => execFileSync('pdfinfo', [file]).toString();
   });
   await page.pdf({ path: 'mp.pdf', preferCSSPageSize: true });
   const mpt = pdfAll('mp.pdf');
-  check('a multipart question prints its introduction, then (a) (b) (c) each with its own answer area', /A car travels 120 km/.test(mpt) && /\(a\)\s+Which is the average speed/.test(mpt) && /\(b\)\s+Explain how/.test(mpt) && /\(c\)\s+How far in 5 h/.test(mpt) && /Answer:/.test(mpt), mpt.slice(0, 500));
+  check('a multipart question prints its introduction, then (a) (b) (c) each with its own answer area (blank space by default)', /A car travels 120 km/.test(mpt) && /\(a\)\s+Which is the average speed/.test(mpt) && /\(b\)\s+Explain how/.test(mpt) && /\(c\)\s+How far in 5 h/.test(mpt) && !/Answer:/.test(mpt), mpt.slice(0, 500));
   const keys = await page.evaluate(() => { const t = PQ.state.tests[0]; const A = PQ.keyEntries(PQ.planTest(t, PQ.state.questions, PQ.state.stimuli, 'A')), B = PQ.keyEntries(PQ.planTest(t, PQ.state.questions, PQ.state.stimuli, 'B')); return { a: A.map(e => e.text), b: B.map(e => e.text) }; });
   check('the answer key lists the parts of a multipart question, one per line', /\(a\) A\. 60 km\/h/.test(keys.a.find(x => /\(a\)/.test(x))) && /\(c\) 300 km/.test(keys.a.find(x => /\(a\)/.test(x))), keys.a);
   const mpView = await page.evaluate(() => { const q = PQ.state.questions.find(q => q.type === 'multipart'); const a = PQ.questionView(q, 1234, 'A'), b = PQ.questionView(q, 1234, 'B'), b0 = b.parts.find(p => p.orig === 0); return { a: a.parts[0].options.map(o => o.text).join('|'), b: b0.options.map(o => o.text).join('|'), order: b.parts.map(p => p.type).sort().join() }; });

@@ -850,7 +850,7 @@ document.addEventListener('DOMContentLoaded', () => {
 'use strict';
 
 /* === CONSTANTS === */
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '0.12.0';
 const SCHEMA_VERSION = 8;
 const DB_VERSION = 3;                      // IndexedDB version (2 adds banks and test version history; 3 turns difficulty into a level)
 const FORMAT = 'prime-questions';
@@ -880,7 +880,8 @@ const ANSWER_STYLES = ['lines', 'blank', 'none'];                               
 const OPTION_LAYOUTS = ['vertical', 'line', 'grid'];                              // schema 8: how multiple-choice options sit. A test's optionLayout is the default; absent = automatic (the question style decides)
 const OPTION_LAYOUT_LABEL = { vertical: 'Vertical', line: 'One line', grid: '2×2 grid' };
 const LAYOUT_INFO = { vertical: 'One option under another.', line: 'A, B, C, D side by side on one line. Long options fall back to a 2×2 grid, then vertical.', grid: 'Two options per row (A B / C D). Long options fall back to vertical.' };
-const ANSWER_AREAS = ['lines', 'blank'];                                        // a test's answerArea (schema 6): the default for numeric and short answers; only 'blank' is ever stored
+const ANSWER_AREAS = ['lines', 'blank'];                                        // a test's answerArea (schema 6): the default for numeric and short answers. Since v0.12 absent
+                                                                                 // means blank space and only 'lines' is stored ('blank' from older saves still means blank)
 const FONT_RE = /^[\p{L}\p{N} ._()+&'-]{1,100}$/u;                              // a font family name: letters, digits, spaces and a little punctuation
 const DEFAULT_FONT_STACK = 'Helvetica,Arial,"Liberation Sans",sans-serif';
 const fontStack = name => (name && FONT_RE.test(name) ? '"' + name + '",' + DEFAULT_FONT_STACK : DEFAULT_FONT_STACK);
@@ -1993,7 +1994,7 @@ function planTest(test, questions, stimuli, version) {
   const qopts = test.questionOptions || {};
   // Effective answer area, only for numeric and short (the other types have no choosable area, so a stale option left on a question
   // whose type changed is ignored). An explicit choice on the question (or part) wins; 'lines' means the normal area; else the assessment's default.
-  const dflt = test.answerArea === 'blank' ? 'blank' : undefined;
+  const dflt = test.answerArea === 'lines' ? undefined : 'blank';
   const styleOf = (type, opt) => (type !== 'numeric' && type !== 'short' ? undefined : opt === 'lines' ? undefined : opt || dflt);
   // Multiple-choice option layout: the question's (or part's) own choice, else the assessment's, else absent (automatic). Only mc has options.
   const layoutOf = (type, opt) => (type === 'mc' ? opt || test.optionLayout || undefined : undefined);
@@ -4258,7 +4259,7 @@ function createExam(opts) {
       { label: 'Start new part here (no heading)', id: 'mi-q-part', disabled: (d.sections || []).some(x => x.startId === q.id), onclick: () => addSection(q.id, false, true) }, { hr: true }];
     if (target && (target.type === 'numeric' || target.type === 'short')) {
       // Show the effective choice. Picking the assessment's default clears the override (so it keeps following the default); any other pick is stored explicitly.
-      const dflt = d.answerArea === 'blank' ? 'blank' : 'lines', cur = qopt(target.key).answerStyle || dflt, normal = target.type === 'numeric' ? 'Answer line' : 'Ruled lines';
+      const dflt = d.answerArea === 'lines' ? 'lines' : 'blank', cur = qopt(target.key).answerStyle || dflt, normal = target.type === 'numeric' ? 'Answer line' : 'Ruled lines';
       const pick = v => setQopt(target.key, 'answerStyle', v === dflt ? undefined : v);
       items.push({ label: (target.label ? target.label + ' answer area' : 'Answer area'), id: 'mi-q-answer', value: cur === 'blank' ? 'Blank space' : cur === 'none' ? 'None' : normal, sub: [
         { label: normal, desc: target.type === 'numeric' ? 'Prints “Answer:” and a line.' : 'Prints the ruled lines.', id: 'mi-q-answer-line', checked: cur === 'lines', onclick: () => pick('lines') },
@@ -4586,9 +4587,9 @@ function createExam(opts) {
       { label: 'Option layout', id: 'mi-optlayout', value: d.optionLayout ? OPTION_LAYOUT_LABEL[d.optionLayout] : 'Automatic', sub: [
         { label: 'Automatic', desc: 'Follows the Questions style: Condensed puts short options across the page, the others list them down.', id: 'mi-optlayout-auto', checked: !d.optionLayout, onclick: () => setFmt('optionLayout', 'auto', 'auto') }]
         .concat(OPTION_LAYOUTS.map(k => ({ label: OPTION_LAYOUT_LABEL[k], desc: LAYOUT_INFO[k], id: 'mi-optlayout-' + k, checked: d.optionLayout === k, onclick: () => setFmt('optionLayout', k, 'auto') }))) },
-      { label: 'Answer area', id: 'mi-answerarea', value: d.answerArea === 'blank' ? 'Blank space' : 'Lines', sub: [
-        { label: 'Lines', desc: 'Short answers get ruled lines; numeric answers get “Answer:” and a line.', id: 'mi-answerarea-lines', checked: d.answerArea !== 'blank', onclick: () => setFmt('answerArea', 'lines', 'lines') },
-        { label: 'Blank space', desc: 'Short and numeric answers get empty space, with no lines or label. A question can still choose its own.', id: 'mi-answerarea-blank', checked: d.answerArea === 'blank', onclick: () => setFmt('answerArea', 'blank', 'lines') }] },
+      { label: 'Answer area', id: 'mi-answerarea', value: d.answerArea === 'lines' ? 'Lines' : 'Blank space', sub: [
+        { label: 'Lines', desc: 'Short answers get ruled lines; numeric answers get “Answer:” and a line.', id: 'mi-answerarea-lines', checked: d.answerArea === 'lines', onclick: () => setFmt('answerArea', 'lines', 'blank') },
+        { label: 'Blank space', desc: 'Short and numeric answers get empty space, with no lines or label. A question can still choose its own.', id: 'mi-answerarea-blank', checked: d.answerArea !== 'lines', onclick: () => setFmt('answerArea', 'blank', 'blank') }] },
       { label: 'Margins', id: 'mi-margins', value: presetName ? cap(presetName) : 'Custom', sub: Object.keys(MARGIN_PRESETS).map(k => ({ label: cap(k), desc: 'Top ' + MARGIN_PRESETS[k].top + ', sides ' + MARGIN_PRESETS[k].right + ', bottom ' + MARGIN_PRESETS[k].bottom + ' mm', id: 'mi-margins-' + k, checked: presetName === k, onclick: () => setMargins(MARGIN_PRESETS[k]) }))
         .concat([{ label: 'Custom…', id: 'mi-margins-custom', checked: !presetName, onclick: customMargins }]) },
       { hr: true },

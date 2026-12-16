@@ -6,7 +6,7 @@ or use the hosted copy at <https://ethanpullan.github.io/PrimeQuestions/>.
 
 There are no accounts and no server. Your questions are stored in your browser.
 
-## What it does today (v0.11.0)
+## What it does today (v0.12.0)
 
 The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
 **Question Banks** and **Imports**.
@@ -92,13 +92,12 @@ The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
   your choice. Right-click a multiple-choice question (or one part of a multipart question) to
   give just that one its own layout.
 - **Answer area** (also in the Format menu) sets, for the whole assessment, what numeric
-  and short-answer questions (and those parts of a multipart question) print: **Lines**
-  (the usual “Answer:” line or ruled lines) or **Blank space** (empty space, no label or
-  lines; a short answer keeps the height of its lines). Multiple choice, true/false and
-  matching never change. A question you right-click can still choose its own answer
-  area, and that choice wins over the assessment's. The right-click menu shows the choice
-  that is really in effect.
-  An assessment you have not changed prints exactly as before.
+  and short-answer questions (and those parts of a multipart question) print: **Blank space**
+  (empty space, no label or lines; a short answer keeps the height of its lines), the default
+  since v0.12.0 for every assessment, or **Lines** (the “Answer:” line or ruled lines).
+  Multiple choice, true/false and matching never change. A question you right-click can still
+  choose its own answer area, and that choice wins over the assessment's. The right-click menu
+  shows the choice that is really in effect.
 - Print the assessment or the answer key for either version. The page is plain black on
   white so it copies cleanly, and no question is split across pages. Nothing about
   students is stored.

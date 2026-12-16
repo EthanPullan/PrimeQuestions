@@ -121,8 +121,8 @@ const { launch, openApp, check, summary } = require('./lib');
   });
   await page.evaluate(id => PQ.navigate({ name: 'test', id }), tid);
   await page.waitForSelector('.tp-q');
-  const P = await page.evaluate(() => ({ qs: document.querySelectorAll('.tp-q').length, math: document.querySelectorAll('.tp-q math').length, rules: document.querySelectorAll('.tp-q .tp-rule').length }));
-  check('every question is on the paper with one answer line, formulas drawn as maths', P.qs === 14 && P.math === 7 && P.rules === 14, P);
+  const P = await page.evaluate(() => ({ qs: document.querySelectorAll('.tp-q').length, math: document.querySelectorAll('.tp-q math').length, rules: document.querySelectorAll('.tp-q .tp-rule').length, blank: document.querySelectorAll('.tp-q .tp-blankarea').length }));
+  check('every question is on the paper with blank space to answer in (no lines), formulas drawn as maths', P.qs === 14 && P.math === 7 && P.rules === 0 && P.blank === 14, P);
   await page.screenshot({ path: 'chem-paper.png' });
 
   check('no console errors', problems.length === 0, problems);
