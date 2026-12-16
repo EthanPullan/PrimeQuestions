@@ -84,8 +84,7 @@ checks were written for the Phase 2 interface and now drive the Phase 3 one.
 - `chem.js`: naming and formula questions. Every compound in the lists reads back from its
   formula and from each accepted name, textbook compounds of each kind, typed names outside
   the lists, the explanations for slips (forgotten brackets, elements in the wrong order),
-  every multiple-choice set (four different options, the right one marked, no accepted name
-  used as a wrong one, all render), the questions made in each style and direction, and the
+  the questions made in each style and direction, and the
   dialog on a bank page through to the paper.
 
 `fixtures/bank-schema1-v0.1.0.pdf` (app v0.1.0), `fixtures/bank-schema2-v0.2.0.pdf`

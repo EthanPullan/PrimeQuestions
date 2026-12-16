@@ -17,30 +17,23 @@ const { launch, openApp, check, summary } = require('./lib');
     ['PCl5', 'phosphorus pentachloride', 'molecular'], ['SF6', 'sulfur hexafluoride', 'molecular'], ['N2O', 'dinitrogen monoxide', 'molecular'], ['XeF4', 'xenon tetrafluoride', 'molecular']
   ];
   const U = await page.evaluate(KNOWN => {
-    const C = PQ.CHEM, rnd = PQ.mulberry32(11), bad = [];
+    const C = PQ.CHEM, bad = [];
     const known = KNOWN.map(([f, n, k]) => { const a = C.lookup(f), b = C.lookup(n); return a.c && b.c && a.c.name === n && b.c.formula === f && a.c.kind === k ? null : [f, n, a, b]; }).filter(Boolean);
     for (const c of C.ALL) {
       for (const n of [c.name].concat(c.alt)) { const r = C.lookup(n); if (!r.c || r.c.formula !== c.formula) bad.push('name ' + n); }
       const r = C.lookup(c.formula); if (!r.c || r.c.name !== c.name) bad.push('formula ' + c.formula);
-      for (const ask of ['formula', 'name']) {
-        const o = C.options(c, ask, rnd), right = ask === 'formula' ? '\\(\\ce{' + c.formula + '}\\)' : c.name;
-        if (o.options.length !== 4 || new Set(o.options).size !== 4 || o.options[o.correct] !== right) bad.push('options ' + ask + ' ' + c.formula);
-        if (ask === 'name' && o.options.some((x, i) => i !== o.correct && [c.name].concat(c.alt).map(C.normName).includes(C.normName(x)))) bad.push('accepted name as a wrong option ' + c.formula);
-        for (const x of o.options) if (PQ.mathErrors(x).length) bad.push('math ' + x);
-      }
+      if (PQ.mathErrors(C.tex(c)).length) bad.push('math ' + c.formula);
     }
     return {
       known, bad: bad.slice(0, 10), nbad: bad.length, kinds: C.KINDS.map(([k]) => C.ofKind(k).length),
       british: C.lookup('Iron (III) Sulphate').c && C.lookup('Iron (III) Sulphate').c.formula, subs: C.lookup('CO₂').c && C.lookup('CO₂').c.formula,
       alt: C.lookup('sodium bicarbonate').c && C.lookup('sodium bicarbonate').c.formula, full: C.lookup('dinitrogen tetraoxide').c && C.lookup('dinitrogen tetraoxide').c.formula,
       typedMol: C.lookup('diboron tetrachloride').c && C.lookup('diboron tetrachloride').c.formula, typedMolF: C.lookup('B2Cl4').c && C.lookup('B2Cl4').c.name,
-      brackets: C.lookup('CaOH2').error, order: C.lookup('O2C').error, order2: C.lookup('oxygen dichloride').c, noPrefix: C.lookup('carbon oxide').error, junk: C.lookup('Zz9').error, empty: C.lookup('  ').error,
-      fe: C.wrongNames(C.lookup('Fe2O3').c)[0], na: C.wrongNames(C.lookup('NaCl').c)[0], ca: C.wrongFormulas(C.lookup('Ca(OH)2').c)[0], n2o4: C.wrongNames(C.lookup('N2O4').c)[0]
+      brackets: C.lookup('CaOH2').error, order: C.lookup('O2C').error, order2: C.lookup('oxygen dichloride').c, noPrefix: C.lookup('carbon oxide').error, junk: C.lookup('Zz9').error, empty: C.lookup('  ').error
     };
   }, KNOWN);
   check('textbook compounds: formula to name and name to formula, with the right kind', U.known.length === 0, U.known);
-  check('every compound in the lists reads back from its formula and from each accepted name', U.nbad === 0 || !U.bad.some(b => /^(name|formula)/.test(b)), U.bad);
-  check('every multiple-choice set: four different options, the right one marked, no accepted name as a wrong one, all render', U.nbad === 0, U.bad);
+  check('every compound in the lists reads back from its formula and from each accepted name, and its formula renders', U.nbad === 0, U.bad);
   check('every kind has compounds to pick from', U.kinds.every(n => n > 20), U.kinds);
   check('British spellings, spaces and capitals in names are fine', U.british === 'Fe2(SO4)3', U.british);
   check('subscript digits and other accepted names are read', U.subs === 'CO2' && U.alt === 'NaHCO3' && U.full === 'N2O4', [U.subs, U.alt, U.full]);
@@ -48,26 +41,24 @@ const { launch, openApp, check, summary } = require('./lib');
   check('forgotten brackets get a suggestion', /Ca\(OH\)2/.test(U.brackets || ''), U.brackets);
   check('elements in the wrong order get a suggestion, and are not named', /CO2/.test(U.order || '') && !U.order2, U.order);
   check('a molecular name without its prefix, nonsense and an empty box are refused', !!(U.noPrefix && U.junk && U.empty));
-  check('wrong options start with the classic mistakes', ['iron oxide', 'iron(II) oxide', 'iron(III) oxygen'].every(x => U.fe.includes(x)) && ['sodium(I) chloride', 'sodium chlorine'].every(x => U.na.includes(x)) && U.ca[0] === 'CaOH2' && ['nitrogen oxide', 'tetranitrogen dioxide'].every(x => U.n2o4.includes(x)), [U.fe, U.na, U.ca, U.n2o4]);
 
   console.log('2. making questions');
   const M = await page.evaluate(() => {
     const C = PQ.CHEM, list = ['Fe2(SO4)3', 'NaCl', 'N2O4', 'NH4Cl', 'CuO'].map(f => C.lookup(f).c);
-    const make = (ask, style) => C.makeQuestions(list, { ask, style, bankId: PQ.DEFAULT_BANK_ID, seed: 5 });
+    const make = (ask, style) => C.makeQuestions(list, { ask, style, bankId: PQ.DEFAULT_BANK_ID });
     const all = [];
     const out = {};
-    for (const style of ['short', 'mc', 'group']) for (const ask of ['formula', 'name', 'mixed', 'both']) { const q = make(ask, style); all.push(...q); out[style + ':' + ask] = q.length; }
-    const s = make('formula', 'short')[0], n = make('name', 'short')[0], g = make('both', 'group'), mc = make('name', 'mc')[0];
+    for (const style of ['short', 'group']) for (const ask of ['formula', 'name', 'mixed', 'both']) { const q = make(ask, style); all.push(...q); out[style + ':' + ask] = q.length; }
+    const s = make('formula', 'short')[0], n = make('name', 'short')[0], g = make('both', 'group');
     return {
       out, clean: all.every(q => PQ.checkQuestion(q).length === 0), ready: all.every(q => q.status === 'ready'), banked: all.every(q => q.bankId === PQ.DEFAULT_BANK_ID),
       sPrompt: s.prompt, sKey: s.answer.rubric, sLines: s.answer.lines, nPrompt: n.prompt, nKey: PQ.keyText({ view: PQ.questionView(n, 1, 'A') }),
       levels: make('formula', 'short').map(q => q.level), tags: s.tags, gPrompts: g.map(q => q.prompt), gParts: g.map(q => q.answer.parts.length), gPart: g[0].answer.parts[0],
-      mcRight: mc.answer.options[mc.answer.correct], samePerSeed: JSON.stringify(make('name', 'mc').map(q => q.answer)) === JSON.stringify(make('name', 'mc').map(q => q.answer)),
-      seeded: JSON.stringify(make('name', 'mc').map(q => q.answer)) !== JSON.stringify(C.makeQuestions(list, { ask: 'name', style: 'mc', bankId: PQ.DEFAULT_BANK_ID, seed: 6 }).map(q => q.answer)),
-      big: C.makeQuestions(C.ofKind('poly').slice(0, 30), { ask: 'formula', style: 'group', bankId: PQ.DEFAULT_BANK_ID, seed: 1 }).map(q => q.answer.parts.length)
+      types: Array.from(new Set(make('both', 'short').map(q => q.type))), mixed: make('mixed', 'short').map(q => /formula/.test(q.prompt) ? 'f' : 'n').join(''),
+      big: C.makeQuestions(C.ofKind('poly').slice(0, 30), { ask: 'formula', style: 'group', bankId: PQ.DEFAULT_BANK_ID }).map(q => q.answer.parts.length)
     };
   });
-  check('question counts for each style and direction', JSON.stringify(M.out) === JSON.stringify({ 'short:formula': 5, 'short:name': 5, 'short:mixed': 5, 'short:both': 10, 'mc:formula': 5, 'mc:name': 5, 'mc:mixed': 5, 'mc:both': 10, 'group:formula': 1, 'group:name': 1, 'group:mixed': 2, 'group:both': 2 }), M.out);
+  check('question counts for each style and direction', JSON.stringify(M.out) === JSON.stringify({ 'short:formula': 5, 'short:name': 5, 'short:mixed': 5, 'short:both': 10, 'group:formula': 1, 'group:name': 1, 'group:mixed': 2, 'group:both': 2 }), M.out);
   check('every question is complete, renders and is Ready, in the chosen bank', M.clean && M.ready && M.banked);
   check('short answer: the prompt names the compound and the key holds the formula on one line', M.sPrompt === 'Write the chemical formula for iron(III) sulfate.' && M.sKey === '\\(\\ce{Fe2(SO4)3}\\)' && M.sLines === 1, [M.sPrompt, M.sKey]);
   check('naming: the formula is drawn with \\ce and the key gives the name', M.nPrompt === 'Write the name of \\(\\ce{Fe2(SO4)3}\\).' && M.nKey === 'iron(III) sulfate', [M.nPrompt, M.nKey]);
@@ -75,8 +66,7 @@ const { launch, openApp, check, summary } = require('./lib');
   check('questions are tagged', M.tags.includes('naming compounds') && M.tags.includes('multivalent + polyatomic'), M.tags);
   check('grouped: one list per direction, each part a one-line answer', M.gPrompts[0] === 'Write the chemical formula for each compound.' && M.gPrompts[1] === 'Write the name of each compound.' && M.gParts.join() === '5,5' && M.gPart.type === 'short' && M.gPart.answer.lines === 1 && M.gPart.prompt === 'Iron(III) sulfate', M);
   check('grouped lists are split to stay within 12 parts', M.big.every(n => n <= 12) && M.big.reduce((a, b) => a + b, 0) === 30, M.big);
-  check('multiple choice: the right option is the name', M.mcRight === 'iron(III) sulfate', M.mcRight);
-  check('the options are the same for the same seed and change with it', M.samePerSeed && M.seeded);
+  check('one short-answer question each, and a mix alternates formula and name', M.types.join() === 'short' && M.mixed === 'fnfnf', [M.types, M.mixed]);
 
   console.log('3. the dialog');
   await page.evaluate(() => PQ.navigate({ name: 'bank', id: PQ.DEFAULT_BANK_ID }));
@@ -98,17 +88,18 @@ const { launch, openApp, check, summary } = require('./lib');
   check('several at once, separated by commas or semicolons, without duplicates', await page.locator('#chem-list .chem-row').count() === 8);
   await page.locator('#chem-list .xbtn').first().click();
   check('× removes one', await page.locator('#chem-list .chem-row').count() === 7);
-  await page.click('#chem-style-mc'); await page.click('#chem-ask-both');
+  check('the styles are short answer (chosen) and grouped list, with no multiple choice', (await page.locator('.chem-opt').nth(1).locator('button').allTextContents()).join('|') === 'Short answer|Grouped list (a), (b)…' && await page.getAttribute('#chem-style-short', 'aria-pressed') === 'true');
+  await page.click('#chem-ask-both');
   check('the summary counts the questions it will add', /Adds 14 questions to “My Questions”/.test(await page.textContent('#chem-summary')));
   await page.click('#chem-style-group');
   check('grouped: one question per direction', /Adds 2 questions/.test(await page.textContent('#chem-summary')));
-  await page.click('#chem-style-mc');
+  await page.click('#chem-style-short');
   await page.click('.modal .btn.primary');
   await page.waitForSelector('.modal', { state: 'detached' });
   await page.waitForFunction(() => PQ.state.questions.length === 14);
   const saved = await page.evaluate(async () => (await PQ.db.getAll('questions')).length);
   check('the questions are saved and listed in the bank', saved === 14 && await page.locator('.qlist .qrow').count() === 14, saved);
-  check('the list shows formulas instead of [math]', (await page.locator('.qlist .qrow .snip').allTextContents()).some(t => /What is the name of N₂O₄\?/.test(t)));
+  check('the list shows formulas instead of [math]', (await page.locator('.qlist .qrow .snip').allTextContents()).some(t => /Write the name of N₂O₄\./.test(t)));
   await page.click('#btn-chem'); await page.fill('#chem-input', 'CO2'); await page.press('#chem-input', 'Enter');
   await page.click('.modal .btn:has-text("Cancel")');
   await page.waitForSelector('.modal', { state: 'detached' });
@@ -121,8 +112,8 @@ const { launch, openApp, check, summary } = require('./lib');
   });
   await page.evaluate(id => PQ.navigate({ name: 'test', id }), tid);
   await page.waitForSelector('.tp-q');
-  const P = await page.evaluate(() => ({ qs: document.querySelectorAll('.tp-q').length, math: document.querySelectorAll('.tp-q math').length, opts: document.querySelectorAll('.tp-opt').length }));
-  check('every question is on the paper with its formulas drawn as maths', P.qs === 14 && P.math >= 14 && P.opts === 56, P);
+  const P = await page.evaluate(() => ({ qs: document.querySelectorAll('.tp-q').length, math: document.querySelectorAll('.tp-q math').length, rules: document.querySelectorAll('.tp-q .tp-rule').length }));
+  check('every question is on the paper with one answer line, formulas drawn as maths', P.qs === 14 && P.math === 7 && P.rules === 14, P);
   await page.screenshot({ path: 'chem-paper.png' });
 
   check('no console errors', problems.length === 0, problems);

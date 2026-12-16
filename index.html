@@ -839,7 +839,7 @@ document.addEventListener('DOMContentLoaded', () => {
 'use strict';
 
 /* === CONSTANTS === */
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.10.1';
 const SCHEMA_VERSION = 8;
 const DB_VERSION = 3;                      // IndexedDB version (2 adds banks and test version history; 3 turns difficulty into a level)
 const FORMAT = 'prime-questions';
@@ -1241,9 +1241,6 @@ const CHEM = (() => {
     ['MnO4', 1, 'permanganate'], ['CN', 1, 'cyanide'], ['CH3COO', 1, 'acetate', ['ethanoate']], ['H2PO4', 1, 'dihydrogen phosphate'],
     ['SO4', 2, 'sulfate'], ['SO3', 2, 'sulfite'], ['CO3', 2, 'carbonate'], ['CrO4', 2, 'chromate'], ['Cr2O7', 2, 'dichromate'],
     ['HPO4', 2, 'hydrogen phosphate'], ['PO4', 3, 'phosphate']];
-  // Anions students mix up: the wrong options of a multiple-choice question come from these first.
-  const LOOKALIKE = [['Cl', 'ClO', 'ClO2', 'ClO3', 'ClO4'], ['S', 'SO3', 'SO4', 'HSO4'], ['N', 'NO2', 'NO3'], ['P', 'PO4', 'HPO4', 'H2PO4'],
-    ['O', 'OH'], ['CO3', 'HCO3', 'CH3COO'], ['CrO4', 'Cr2O7', 'MnO4'], ['F', 'Cl', 'Br', 'I'], ['Se', 'S', 'O']];
   // Non-metals in the order a binary molecular formula and name list them (IUPAC), with the -ide name of the second element.
   const NONMETAL = [['Xe', 'xenon', ''], ['B', 'boron', 'boride'], ['Si', 'silicon', 'silicide'], ['C', 'carbon', 'carbide'], ['As', 'arsenic', 'arsenide'],
     ['P', 'phosphorus', 'phosphide'], ['N', 'nitrogen', 'nitride'], ['Te', 'tellurium', 'telluride'], ['Se', 'selenium', 'selenide'], ['S', 'sulfur', 'sulfide'],
@@ -1360,73 +1357,16 @@ const CHEM = (() => {
     return { error: 'Not a compound name this knows. Ionic: “iron(III) sulfate”. Molecular: “dinitrogen tetroxide”.' };
   }
 
-  // Wrong answers students really give, for multiple choice. Never one that is right or also accepted.
-  // Each returns tiers: the likeliest mistakes first, then near misses.
-  function wrongFormulas(c) {
-    const a = [], b = [];
-    if (c.ionic) {
-      const { cat, an, m, n } = c, f = (x, y) => part(cat, x) + part(an, y);
-      if (an.poly && n > 1) a.push(part(cat, m) + an.sym + n);                   // brackets forgotten: CaOH2
-      if (cat.poly && m > 1) a.push(cat.sym + m + part(an, n));
-      a.push(f(1, 1), f(n, m), f(-an.charge, cat.charge));                      // charges not crossed, crossed the wrong way, not reduced
-      if (cat.kind === 'multi') CATS.filter(id => ION[id].sym === cat.sym && id !== cat.id).forEach(id => a.push(ionic(id, an.id).formula));
-      LOOKALIKE.filter(g => g.includes(an.id)).flat().forEach(id => { if (id !== an.id) b.push(ionic(cat.id, id).formula); });
-      b.push(f(m, n + 1), f(m + 1, n));
-    } else {
-      const { a: A, b: B, m, n } = c, g = (x, y) => x >= 1 && y >= 1 && x <= 10 && y <= 10 ? A.sym + (x > 1 ? x : '') + B.sym + (y > 1 ? y : '') : null;
-      a.push(g(n, m), g(m, n + 1), g(m, n - 1));
-      b.push(g(m + 1, n), g(m - 1, n), B.sym + (n > 1 ? n : '') + A.sym + (m > 1 ? m : ''));
-    }
-    const ok = x => x && x !== c.formula;
-    return [a.filter(ok), b.filter(ok)];
-  }
-  function wrongNames(c) {
-    const a = [], b = [];
-    if (c.ionic) {
-      const { cat, an, m, n } = c;
-      if (cat.kind === 'multi') {
-        a.push(cat.base + ' ' + an.name);                                        // Roman numeral left out
-        CATS.filter(id => ION[id].sym === cat.sym && id !== cat.id).forEach(id => a.push(ION[id].name + ' ' + an.name));
-        [m, n].forEach(k => { if (k >= 1 && k <= 6 && k !== cat.charge) a.push(cat.base + '(' + ROMAN[k] + ') ' + an.name); });   // a subscript read as the charge
-      } else if (cat.kind === 'fixed') {
-        a.push(cat.name + '(' + ROMAN[cat.charge] + ') ' + an.name);             // a Roman numeral it does not take
-        if (m > 1 || n > 1) a.push((m > 1 ? PREFIX[m] : '') + cat.name + ' ' + (n > 1 ? PREFIX[n] : '') + an.name);   // prefixes on an ionic compound
-      } else a.push('ammonia ' + an.name);
-      if (!an.poly && NM[an.sym]) a.push(cat.name + ' ' + NM[an.sym].name);   // the element's name, not the -ide
-      LOOKALIKE.filter(g => g.includes(an.id)).flat().forEach(id => { if (id !== an.id) (an.poly ? a : b).push(cat.name + ' ' + ION[id].name); });
-    } else {
-      const { a: A, b: B, m, n } = c, nm = (x, y) => x >= 1 && y >= 1 && x <= 10 && y <= 10 ? molName(A, x, B, y).name : null;
-      a.push(A.name + ' ' + B.ide, nm(n, m), nm(m, n + 1), nm(m, n - 1));        // no prefixes, prefixes swapped, one off
-      b.push(nm(m + 1, n), nm(m - 1, n), A.name + ' ' + B.name);
-      if (m === 1) a.push('mono' + molName(A, 1, B, n).name);
-    }
-    const right = new Set([c.name].concat(c.alt).map(normName)), ok = x => x && !right.has(normName(x));
-    return [a.filter(ok), b.filter(ok)];
-  }
   const uniq = a => Array.from(new Set(a));
-
-  // Four options, the right one at a seeded place. The wrong ones are the likeliest mistakes, topped up from compounds of the same kind.
-  function options(c, ask, rnd) {
-    const right = ask === 'formula' ? c.formula : c.name;
-    const tiers = ask === 'formula' ? wrongFormulas(c) : wrongNames(c), wrong = [];
-    const add = v => { if (wrong.length < 3 && v !== right && !wrong.includes(v)) wrong.push(v); };
-    tiers.forEach(t => shuffled(uniq(t), rnd).forEach(add));
-    shuffled(ALL.filter(x => x.kind === c.kind && x.formula !== c.formula), rnd).forEach(x => add(ask === 'formula' ? x.formula : x.name));
-    const at = Math.floor(rnd() * 4), list = wrong.slice();
-    list.splice(at, 0, right);
-    return { options: list.map(v => ask === 'formula' ? '\\(\\ce{' + v + '}\\)' : v), correct: at };
-  }
-
   const nameKey = c => c.name + (c.alt.length ? ' (also accept: ' + c.alt.join(', ') + ')' : '');
   const PROMPT = {
-    formula: { short: c => 'Write the chemical formula for ' + c.name + '.', mc: c => 'Which is the chemical formula for ' + c.name + '?', group: 'Write the chemical formula for each compound.' },
-    name: { short: c => 'Write the name of ' + tex(c) + '.', mc: c => 'What is the name of ' + tex(c) + '?', group: 'Write the name of each compound.' }
+    formula: { short: c => 'Write the chemical formula for ' + c.name + '.', group: 'Write the chemical formula for each compound.' },
+    name: { short: c => 'Write the name of ' + tex(c) + '.', group: 'Write the name of each compound.' }
   };
 
-  // Turn a list of compounds into questions. opts: { ask: 'formula' | 'name' | 'mixed' | 'both', style: 'short' | 'mc' | 'group', bankId, seed }
+  // Turn a list of compounds into questions. opts: { ask: 'formula' | 'name' | 'mixed' | 'both', style: 'short' | 'group', bankId }
   // 'mixed' asks for every other compound's formula and the rest's names; 'both' asks both ways for each.
   function makeQuestions(list, opts) {
-    const rnd = mulberry32(hashSeed(opts.seed || 1, 'chem'));
     const jobs = [];
     list.forEach((c, i) => {
       if (opts.ask === 'both') { jobs.push([c, 'formula'], [c, 'name']); }
@@ -1450,15 +1390,15 @@ const CHEM = (() => {
       return out;
     }
     return jobs.map(([c, ask]) => {
-      const q = base(opts.style === 'mc' ? 'mc' : 'short', KIND_LEVEL[c.kind], [KIND_LABEL[c.kind].toLowerCase()]);
-      q.prompt = PROMPT[ask][opts.style === 'mc' ? 'mc' : 'short'](c);
-      q.answer = opts.style === 'mc' ? options(c, ask, rnd) : { lines: 1, rubric: ask === 'formula' ? tex(c) : nameKey(c) };
+      const q = base('short', KIND_LEVEL[c.kind], [KIND_LABEL[c.kind].toLowerCase()]);
+      q.prompt = PROMPT[ask].short(c);
+      q.answer = { lines: 1, rubric: ask === 'formula' ? tex(c) : nameKey(c) };
       return q;
     });
   }
 
   const ofKind = k => ALL.filter(c => c.kind === k);
-  return { KINDS, KIND_LABEL, KIND_LEVEL, ALL, ION, ionic, molecular, lookup, wrongFormulas, wrongNames, options, makeQuestions, ofKind, pretty, tex, normName };
+  return { KINDS, KIND_LABEL, KIND_LEVEL, ALL, ION, ionic, molecular, lookup, makeQuestions, ofKind, pretty, tex, normName };
 })();
 
 /* === QUESTIONS: shape, text fields, readiness === */
@@ -3857,14 +3797,14 @@ async function openCompoundDialog(bank, onDone) {
       h('button', { type: 'button', class: 'btn small', id: 'chem-clear', style: 'margin-left:auto', onclick: () => { list.length = 0; paintList(); } }, 'Clear all')),
     chips,
     h('div', { class: 'chem-opt' }, h('span', { class: 'lab' }, 'Students'), seg('ask', [['formula', 'Write the formula'], ['name', 'Write the name'], ['mixed', 'Mix of both'], ['both', 'Both for each']])),
-    h('div', { class: 'chem-opt' }, h('span', { class: 'lab' }, 'Questions'), seg('style', [['short', 'Short answer'], ['mc', 'Multiple choice'], ['group', 'Grouped list (a), (b)…']])),
-    h('p', { class: 'hint' }, 'Levels are set by kind: simple ionic 1, molecular and polyatomic 2, multivalent 3, multivalent + polyatomic 4. Multiple-choice wrong answers are common mistakes, such as a missing Roman numeral, forgotten brackets or the wrong prefix.'),
+    h('div', { class: 'chem-opt' }, h('span', { class: 'lab' }, 'Questions'), seg('style', [['short', 'Short answer'], ['group', 'Grouped list (a), (b)…']])),
+    h('p', { class: 'hint' }, 'Levels are set by kind: simple ionic 1, molecular and polyatomic 2, multivalent 3, multivalent + polyatomic 4.'),
     sum);
   const p = modal({ title: 'Naming and formula questions', body, actions: [{ label: 'Cancel', value: null }, { label: 'Add questions', value: 'ok', kind: 'primary' }], dismissValue: null });
   paintList();
   typed.focus();
   if ((await p) !== 'ok' || !list.length) return;
-  const qs = CHEM.makeQuestions(list, { ask: st.ask, style: st.style, bankId: bank.id, seed: newSeed() });
+  const qs = CHEM.makeQuestions(list, { ask: st.ask, style: st.style, bankId: bank.id });
   try { await ensurePersist(); await db.applyBatch({ questions: qs }); }
   catch (e) { toast('Could not save the questions, so nothing was added: ' + (e && e.message || e), 'err'); return; }
   await loadAll();

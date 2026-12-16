@@ -6,7 +6,7 @@ or use the hosted copy at <https://ethanpullan.github.io/PrimeQuestions/>.
 
 There are no accounts and no server. Your questions are stored in your browser.
 
-## What it does today (v0.10.0)
+## What it does today (v0.10.1)
 
 The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
 **Question Banks** and **Imports**.
@@ -27,12 +27,10 @@ The sidebar has four places, like Test Parrot: **Home**, **Assessments**,
   polyatomic, or two-element molecular), or type formulas or names, separated by commas
   (`Fe2(SO4)3, CO2, copper(II) nitrate`). It shows what it read and explains a slip such as
   `CaOH2`. Choose whether students write the formula, the name, a mix or both, and whether
-  each is a short answer, a multiple-choice question or part of a grouped list ((a), (b), (c),
-  up to 12 to a question). The questions are written with the answers in the key, marked
+  each is its own short-answer question (one answer line) or part of a grouped list ((a), (b),
+  (c), up to 12 to a question). The questions are written with the answers in the key, marked
   Ready, levelled by kind (simple 1, molecular and polyatomic 2, multivalent 3, multivalent +
-  polyatomic 4) and tagged “naming compounds”. Multiple-choice wrong answers are common
-  mistakes: a missing or wrong Roman numeral, forgotten brackets, charges not crossed, the
-  wrong polyatomic ion, prefixes left off or one off. The ions match the Ionic Compounds tool
+  polyatomic 4) and tagged “naming compounds”. The ions match the Ionic Compounds tool
   on the Teaching Tools site; molecular names follow the prefix rules (monoxide, tetroxide,
   with tetraoxide also accepted in the key).
 - Tables (cells can hold maths) and images (PNG, JPEG or SVG; large photos are
